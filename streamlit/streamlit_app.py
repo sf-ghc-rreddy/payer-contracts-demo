@@ -95,7 +95,9 @@ with T_LOOKUP:
         st.code(x.CALCULATION, language=None)
         st.markdown(f"**Source:** `{x.SOURCE_FILE}` · {x.SECTION_REF} · page {x.PAGE_NUMBER} · term `{x.TERM_ID}` · AI confidence {x.CONFIDENCE:.2f}")
         st.markdown(f"> {x.SOURCE_QUOTE}")
-        url = q(f"SELECT GET_PRESIGNED_URL(@{DB}.RAW.CONTRACT_STAGE, ?, 3600) U", [x.SOURCE_FILE]).iloc[0].U
+        # GET_PRESIGNED_URL needs the path at compile time, so pass it as an escaped literal, not a bind
+        path = str(x.SOURCE_FILE).replace("\\", "\\\\").replace("'", "''")
+        url = q(f"SELECT GET_PRESIGNED_URL(@{DB}.RAW.CONTRACT_STAGE, '{path}', 3600) U").iloc[0].U
         st.link_button("Open source PDF", url)
 
     st.subheader("Rate history for this code")
