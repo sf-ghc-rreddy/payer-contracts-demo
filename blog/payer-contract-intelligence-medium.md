@@ -1,6 +1,6 @@
-# The Contract Says $145.31. They Paid $134.54. Building a Payer Contract Database with Snowflake Cortex AI
+# From PDF to Paid Correctly: Building a Healthcare Payer Contract Intelligence Engine on Snowflake Cortex AI
 
-## How I turned a pile of payer contract PDFs (including a crooked fax and a redline) into discrete allowed amounts, a claim repricer and an agent you can ask in plain English.
+## How I turned health plan contracts, including a scanned fax and a redline, into discrete allowed amounts for every CPT code, a claim repricer for modifier rules, and an agent that cites the clause.
 
 <!-- MEDIUM: cover image -> images/01-architecture.png -->
 
