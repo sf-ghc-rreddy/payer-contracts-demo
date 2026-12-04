@@ -1,0 +1,62 @@
+flowchart LR
+  subgraph Inputs["Inputs"]
+    direction TB
+    PDF["Contract PDFs\n(agreements · amendments\nscanned fax · redline)"]
+    CMS["CMS RVU26D\n(RVUs · GPCI · modifier indicators)"]
+    CLM["Claims & 835 Remits"]
+  end
+
+  subgraph Snowflake["Snowflake — Payer Contract Intelligence"]
+    direction LR
+    subgraph Ingest["1 · Land"]
+      direction TB
+      STG["Stage + Stream\n+ 1-min Task"]
+    end
+    subgraph AI["2 · Read with Cortex AI"]
+      direction TB
+      PARSE["AI_PARSE_DOCUMENT\n(layout + OCR)"]
+      EXTRACT["AI_COMPLETE\n(JSON terms + quotes)"]
+    end
+    subgraph Price["3 · Price"]
+      direction TB
+      ENGINE["Pricing Engine\n(precedence · date segments)"]
+      ALLOW["Discrete Allowables\n(84k rates)"]
+      REPRICE["Claim Repricer\n(multi-proc · bilateral · assist)"]
+    end
+    subgraph Trust["4 · Trust"]
+      direction TB
+      VALID["Auto-Validation\n(benchmarks · redline · ranges)"]
+      REVIEW["Analyst Review\n(approve · correct · reject)"]
+      EVAL["Gold-Key Eval\n(110 facts · 100% recall)"]
+    end
+    subgraph Serve["5 · Serve"]
+      direction TB
+      SV["Semantic View\n+ Cortex Search"]
+      AGENT["Cortex Agent\n(Payer Contract Analyst)"]
+    end
+  end
+
+  subgraph Users["People"]
+    direction TB
+    COWORK["Snowflake CoWork"]
+    APP["Streamlit Workbench"]
+    APPEAL["Appeal Worklist\n(clause + page)"]
+  end
+
+  PDF --> STG
+  STG --> PARSE
+  PARSE --> EXTRACT
+  EXTRACT --> VALID
+  VALID --> REVIEW
+  REVIEW -->|"publish"| ENGINE
+  CMS --> ENGINE
+  ENGINE --> ALLOW
+  ALLOW --> REPRICE
+  CLM --> REPRICE
+  EXTRACT -.-> EVAL
+  ALLOW --> SV
+  REPRICE --> SV
+  SV --> AGENT
+  AGENT --> COWORK
+  AGENT --> APP
+  APP -->|"export"| APPEAL
