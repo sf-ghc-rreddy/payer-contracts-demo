@@ -1,0 +1,70 @@
+-- 02_reference_data.sql : CMS Physician Fee Schedule (RVU26D, Oct 2026 release)
+-- Prereq: PUT the CSVs from data/rvu26d to @RAW.CMS_STAGE (see scripts/load_cms.sh)
+USE ROLE PAYER_DEMO_ROLE;
+USE WAREHOUSE DEMOXS;
+USE SCHEMA PAYER_CONTRACTS_DEMO.REF;
+
+-- ---------- RVU file (one row per HCPCS + modifier) ----------
+CREATE OR REPLACE TABLE PFS_RVU (
+  SCHEDULE_YEAR INT, RELEASE STRING, CPT_HCPCS STRING, MODIFIER STRING, DESCRIPTION STRING,
+  STATUS_CODE STRING, WORK_RVU NUMBER(8,2), NONFAC_PE_RVU NUMBER(8,2), FAC_PE_RVU NUMBER(8,2),
+  MP_RVU NUMBER(8,2), NONFAC_TOTAL_RVU NUMBER(8,2), FAC_TOTAL_RVU NUMBER(8,2),
+  PCTC_IND STRING, GLOBAL_DAYS STRING,
+  MULT_PROC_IND STRING, BILAT_SURG_IND STRING, ASST_SURG_IND STRING, CO_SURG_IND STRING, TEAM_SURG_IND STRING,
+  CONVERSION_FACTOR NUMBER(10,4));
+
+COPY INTO PFS_RVU FROM (
+  SELECT 2026, 'RVU26D', $1, NULLIF($2,''), $3, $4,
+         TRY_TO_NUMBER($6,8,2), TRY_TO_NUMBER($7,8,2), TRY_TO_NUMBER($9,8,2),
+         TRY_TO_NUMBER($11,8,2), TRY_TO_NUMBER($12,8,2), TRY_TO_NUMBER($13,8,2),
+         $14, $15, $19, $20, $21, $22, $23, TRY_TO_NUMBER($26,10,4)
+  FROM @PAYER_CONTRACTS_DEMO.RAW.CMS_STAGE/PPRRVU2026_Oct_nonQPP.csv)
+FILE_FORMAT = (FORMAT_NAME = 'PAYER_CONTRACTS_DEMO.RAW.CMS_CSV', SKIP_HEADER = 10)
+ON_ERROR = CONTINUE;
+
+-- ---------- GPCI by locality ----------
+CREATE OR REPLACE TABLE PFS_GPCI (
+  SCHEDULE_YEAR INT, MAC STRING, STATE STRING, LOCALITY STRING, LOCALITY_NAME STRING,
+  PW_GPCI NUMBER(6,3), PE_GPCI NUMBER(6,3), MP_GPCI NUMBER(6,3));
+
+COPY INTO PFS_GPCI FROM (
+  SELECT 2026, $1, $2, $3, REPLACE($4,'*',''), TRY_TO_NUMBER($5,6,3), TRY_TO_NUMBER($6,6,3), TRY_TO_NUMBER($7,6,3)
+  FROM @PAYER_CONTRACTS_DEMO.RAW.CMS_STAGE/GPCI2026.csv)
+FILE_FORMAT = (FORMAT_NAME = 'PAYER_CONTRACTS_DEMO.RAW.CMS_CSV', SKIP_HEADER = 3)
+ON_ERROR = CONTINUE;
+DELETE FROM PFS_GPCI WHERE PW_GPCI IS NULL OR STATE IS NULL OR LENGTH(STATE) <> 2;
+
+-- ---------- Conversion factors (CY2026 final rule; prior year for fixed-year contracts) ----------
+CREATE OR REPLACE TABLE PFS_CONVERSION_FACTOR (
+  SCHEDULE_YEAR INT, CF_TYPE STRING, CONVERSION_FACTOR NUMBER(10,4), SOURCE STRING);
+INSERT INTO PFS_CONVERSION_FACTOR VALUES
+  (2026,'NON_QP',33.4009,'CY2026 PFS final rule / RVU26D'),
+  (2026,'QP',    33.5675,'CY2026 PFS final rule / RVU26D'),
+  (2025,'NON_QP',32.3465,'CY2025 PFS final rule');
+
+-- ---------- Medicare allowable for every code x locality x setting ----------
+-- Fee = (Work RVU * PW GPCI + PE RVU * PE GPCI + MP RVU * MP GPCI) * CF
+CREATE OR REPLACE VIEW MEDICARE_ALLOWABLE AS
+SELECT r.SCHEDULE_YEAR, r.CPT_HCPCS, r.MODIFIER, r.DESCRIPTION, r.STATUS_CODE,
+       g.STATE, g.LOCALITY, g.LOCALITY_NAME, s.SETTING,
+       r.CONVERSION_FACTOR,
+       ROUND((r.WORK_RVU*g.PW_GPCI
+            + IFF(s.SETTING='NON_FACILITY', r.NONFAC_PE_RVU, r.FAC_PE_RVU)*g.PE_GPCI
+            + r.MP_RVU*g.MP_GPCI) * r.CONVERSION_FACTOR, 2) AS MEDICARE_ALLOWED
+FROM PFS_RVU r
+CROSS JOIN PFS_GPCI g
+CROSS JOIN (SELECT 'NON_FACILITY' SETTING UNION ALL SELECT 'FACILITY') s
+WHERE r.STATUS_CODE IN ('A','R','T') AND r.WORK_RVU IS NOT NULL;
+
+-- ---------- Medicare default payment-policy (modifier) rules ----------
+-- Applied when a contract is silent or says "follow Medicare payment policy"; contract terms override.
+-- Indicators come from the RVU file: MULT_PROC_IND 2/3 = standard/endoscopic reduction applies,
+-- BILAT_SURG_IND 1 = 150% adjustment, ASST_SURG_IND 1 = assistant not paid, CO_SURG_IND 1/2 = co-surgeons allowed.
+CREATE OR REPLACE TABLE MODIFIER_RULE (
+  ADJUSTMENT STRING, MODIFIERS ARRAY, APPLIES_WHEN STRING, MEDICARE_DEFAULT_PCT NUMBER(6,2), DESCRIPTION STRING);
+INSERT INTO MODIFIER_RULE SELECT column1, PARSE_JSON(column2), column3, column4, column5 FROM VALUES
+  ('MULT_PROC_SECOND_PCT',     '[]',                  'MULT_PROC_IND IN (2,3), rank 2',  50,  'Second procedure, same day'),
+  ('MULT_PROC_THIRD_PLUS_PCT', '[]',                  'MULT_PROC_IND IN (2,3), rank 3+', 50,  'Third and subsequent procedures'),
+  ('BILATERAL_PCT',            '["50"]',              'BILAT_SURG_IND = 1',              150, 'Bilateral procedure'),
+  ('ASSIST_SURG_PCT',          '["80","81","82","AS"]', 'ASST_SURG_IND IN (0,2)',          16,  'Assistant at surgery (ASST_SURG_IND 1 = not payable)'),
+  ('CO_SURGEON_PCT',           '["62"]',              'CO_SURG_IND IN (1,2)',            62.5,'Co-surgeons, each');

@@ -1,0 +1,14 @@
+definition_version: 2
+entities:
+  payer_contract_app:
+    type: streamlit
+    identifier:
+      name: PAYER_CONTRACT_APP
+      database: PAYER_CONTRACTS_DEMO
+      schema: APP
+    title: "Payer Contract Intelligence"
+    query_warehouse: DEMOXS
+    main_file: streamlit_app.py
+    artifacts:
+      - streamlit_app.py
+      - environment.yml

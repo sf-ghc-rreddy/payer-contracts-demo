@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Payer Contract Intelligence · How It Works</title>
+<link rel="stylesheet" href="arch-diagram.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <header class="bar">
+    <span class="logo-chip"><span class="logo-text">PAYER&nbsp;CONTRACTS</span></span>
+    <div class="titles">
+      <span class="t">Payer Contract Intelligence</span>
+      <span class="s">Contract PDFs → Cortex AI → discrete allowed amounts, governed and explainable</span>
+    </div>
+    <span class="sep"></span>
+    <span class="logo-chip"><img src="snowflake-logo-full.png" alt="Snowflake" /></span>
+    <span class="chip"><span class="dot"></span>Contracts never leave Snowflake</span>
+  </header>
+
+  <div class="stage">
+    <svg id="scene" preserveAspectRatio="xMidYMid meet" role="img"
+         aria-label="Payer contract PDFs and CMS fee schedules flow into Snowflake, are parsed and extracted with Cortex AI, priced into discrete allowed amounts, and served through a semantic view, Cortex Search, a Cortex Agent and a Streamlit app.">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#B8C4CF"></path>
+        </marker>
+        <marker id="arrowA" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#29B5E8"></path>
+        </marker>
+        <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0A2540" flood-opacity="0"/>
+        </filter>
+      </defs>
+      <g id="edges"></g>
+      <g id="boundary"></g>
+      <g id="labels"></g>
+      <g id="nodes"></g>
+      <g id="extras"></g>
+    </svg>
+    <div class="overlay" id="overlay">
+      <div class="ov-backdrop" id="ovBackdrop"></div>
+      <div class="ov-panel" id="ovPanel" role="dialog" aria-modal="true"></div>
+    </div>
+  </div>
+
+  <footer class="controls">
+    <div class="caption" id="caption"></div>
+    <div class="rail" id="rail"></div>
+    <div class="btns">
+      <button id="prev">‹ Back</button>
+      <button id="next" class="primary">Next ›</button>
+    </div>
+    <span class="hint">→ / Space · ← to go back</span>
+  </footer>
+
+</div>
+
+<main id="printPages"></main>
+
+<script>
+var MP = "https://app.snowflake.com/marketplace/listing/";
+
+window.ARCH = {
+
+  TYPE: {
+    source:   { c: "#94a3b8", label: "Source" },
+    proc:     { c: "#29B5E8", label: "Pipeline" },
+    table:    { c: "#29B5E8", label: "Table" },
+    dyntable: { c: "#29B5E8", label: "Dynamic Table" },
+    future:   { c: "#29B5E8", label: "Marketplace", dashed: true, fill: "#eef8fd" },
+    ai:       { c: "#8B5CF6", label: "Cortex AI" },
+    semantic: { c: "#8B5CF6", label: "Semantic View" },
+    search:   { c: "#8B5CF6", label: "Cortex Search" },
+    agent:    { c: "#8B5CF6", label: "Cortex Agent" },
+    gov:      { c: "#0F8B7C", label: "Governance" },
+    review:   { c: "#0F8B7C", label: "Human Review" },
+    iface:    { c: "#0A2540", label: "In-Snowflake Surface" },
+    external: { c: "#c2673f", label: "External System", dashed: true, fill: "#fbf6f3" }
+  },
+
+  LAYERS: [
+    { key: "SOURCES", role: "column", zone: "outside",
+      label: "SOURCES", tagline: "contracts + reference pricing", nodes: [
+      { id: "s_pdf",   type: "source", title: "Payer contract PDFs", proof: "Agreements · amendments · letters", icon: "Document_AI" },
+      { id: "s_cms",   type: "source", title: "CMS fee schedules", proof: "RVU26D · GPCI · conv. factor", icon: "Industry_Federal" },
+      { id: "s_claims",type: "source", title: "Claims & remittances", proof: "837 / 835 · utilization", icon: "Transactions" }
+    ]},
+
+    { key: "MARKET", role: "aside", of: "SOURCES", side: "left", reveal: "onNext",
+      label: "could add · Marketplace",
+      caption: { t: "Instead of building feeds, <b>add market benchmarks from the Snowflake Marketplace</b>: negotiated in-network rates from price transparency files and curated CMS data. <b>Click a tile</b> for listings.", b: "Benchmark every contracted rate against the market, with no pipeline to build." },
+      nodes: [
+      { id: "fut_tic", type: "future", tag: "Marketplace", title: "Price transparency", icon: "Marketplace" },
+      { id: "fut_cms", type: "future", tag: "Marketplace", title: "Curated CMS data", icon: "Industry_Health_Payers_Insurance" }
+    ]},
+
+    { key: "INGEST", role: "column", zone: "snowflake",
+      label: "LAND & AUTOMATE", tagline: "drop a PDF, the pipeline runs", nodes: [
+      { id: "stage",  type: "table", tag: "Stage + Directory", title: "Governed file landing", proof: "SSE-encrypted · single copy", icon: "RA_Stage" },
+      { id: "stream", type: "proc",  tag: "Stream + Task", title: "Runs on arrival", proof: "~1 min · logged per run", icon: "RA_Task" },
+      { id: "ref",    type: "table", tag: "Reference", title: "Medicare fee schedule", proof: "19k codes × 109 localities", icon: "RA_Table" }
+    ]},
+
+    { key: "EXTRACT", role: "column", zone: "snowflake",
+      label: "AI EXTRACTION", tagline: "Cortex AI reads the contract", nodes: [
+      { id: "parse",   type: "ai", tag: "AI_PARSE_DOCUMENT", title: "Read every page", proof: "Layout mode keeps rate tables", icon: "Document_AI" },
+      { id: "extract", type: "ai", tag: "AI_COMPLETE", title: "Extract rate terms", proof: "JSON schema · cited · scored", icon: "AI_Star" }
+    ]},
+
+    { key: "PRICE", role: "column", zone: "snowflake",
+      label: "PRICING ENGINE", tagline: "terms become dollars", nodes: [
+      { id: "model",   type: "table", tag: "Contract model", title: "Contracts & terms", proof: "Base + amendments, versioned", icon: "RA_Table" },
+      { id: "engine",  type: "proc",  tag: "Stored procedure", title: "Resolve & price", proof: "Precedence · dates · RVU×GPCI", icon: "RA_Function_Stored_Procedure" },
+      { id: "allow",   type: "table", tag: "Allowable table", title: "Discrete allowables", proof: "84k rates · code × date", icon: "Pricing" },
+      { id: "reprice", type: "proc",  tag: "Claim repricer", title: "Modifier rules", proof: "Multi-proc · bilateral · assist", icon: "RA_Function_Table" }
+    ]},
+
+    { key: "TRUST", role: "band", zone: "snowflake", attachFrom: ["extract", "allow"],
+      label: "TRUST & REVIEW", tagline: "every rate is validated, explainable and auditable", nodes: [
+      { id: "validate", type: "gov",    title: "Auto-validation", proof: "Benchmark · redline · ranges", icon: "Check" },
+      { id: "queue",    type: "review", title: "Analyst review", proof: "Approve · correct · reject", icon: "Users" },
+      { id: "evalnode", type: "gov",    title: "Accuracy eval", proof: "Gold key · 100% recall", icon: "Target" },
+      { id: "lineage",  type: "gov",    title: "Clause lineage", proof: "Rate → quote → page → PDF", icon: "Connected" },
+      { id: "rbac",     type: "gov",    title: "Least-privilege RBAC", proof: "Owner + analyst roles", icon: "Security_Governance" }
+    ]},
+
+    { key: "CONTEXT", role: "column", zone: "snowflake",
+      label: "CONTEXT", tagline: "business meaning for people and AI", nodes: [
+      { id: "sv",     type: "semantic", title: "Ask about rates", proof: "Contracts · rates · payments", icon: "DataMesh" },
+      { id: "search", type: "search",   title: "Find contract language", proof: "Clauses with page citations", icon: "Search" }
+    ]},
+
+    { key: "AGENT", role: "column", zone: "snowflake",
+      label: "AGENT", tagline: "answers with the number and the clause", nodes: [
+      { id: "agent", type: "agent", title: "Payer Contract Analyst", icon: "AI_Star_Triple" }
+    ]},
+
+    { key: "SURFACES", role: "column", zone: "snowflake",
+      label: "SURFACES", tagline: "where each team uses it", nodes: [
+      { id: "app",     type: "iface", tag: "Streamlit in Snowflake", title: "Contract workbench", proof: "Lookup · compare · review", icon: "Streamlit_in_Snowflake", col: 0 },
+      { id: "under",   type: "iface", tag: "Revenue integrity", title: "Underpayment finder", proof: "835 vs contract · appeals", icon: "Profit", col: 0 },
+      { id: "cowork",  type: "iface", tag: "Snowflake CoWork", title: "Ask in plain English", proof: "Same agent, same rules", icon: "Copilot", col: 0 },
+      { id: "claims",  type: "external", title: "Claims & PM systems", proof: "Fee schedule export · UDF", icon: "glyph:window", col: 1, zone: "outside" },
+      { id: "bi",      type: "external", title: "BI & finance models", proof: "Tableau · Power BI · Excel", icon: "glyph:window", col: 1, zone: "outside" }
+    ]}
+  ],
+
+  EDGES: [
+    { f: "s_pdf",    t: "stage",   k: "flow" },
+    { f: "s_cms",    t: "ref",     k: "flow" },
+    { f: "stage",    t: "stream",  k: "flow" },
+    { f: "stream",   t: "parse",   k: "flow" },
+    { f: "parse",    t: "extract", k: "flow" },
+    { f: "extract",  t: "model",   k: "flow" },
+    { f: "ref",      t: "engine",  k: "flow", route: "elbow" },
+    { f: "model",    t: "engine",  k: "flow" },
+    { f: "engine",   t: "allow",   k: "flow" },
+    { f: "allow",    t: "reprice", k: "flow" },
+    { f: "s_claims", t: "reprice", k: "dot", route: "elbow" },
+    { f: "allow",    t: "sv",      k: "flow" },
+    { f: "reprice",  t: "sv",      k: "flow" },
+    { f: "parse",    t: "search",  k: "flow", route: "elbow" },
+    { f: "sv",       t: "agent",   k: "flow" },
+    { f: "search",   t: "agent",   k: "flow" },
+    { f: "agent",    t: "app",     k: "flow" },
+    { f: "agent",    t: "under",   k: "flow" },
+    { f: "agent",    t: "cowork",  k: "flow" },
+    { f: "app",      t: "claims",  k: "dot" },
+    { f: "under",    t: "bi",      k: "dot" }
+  ],
+
+  CAPTIONS: [
+    { t: "It starts with three inputs: <b>payer contract PDFs</b> (agreements, amendments, rate letters), the <b>CMS Physician Fee Schedule</b>, and <b>claims and remittances</b> for checking payments.", b: "Contracts are written in percent-of-Medicare, conversion factors and fee tables. Press → for Marketplace benchmarks." },
+    { t: "PDFs land in an <b>encrypted stage with a directory table</b>. A <b>stream and task</b> pick up each new file within about a minute. The CMS RVU and GPCI files load into <b>reference tables</b> covering 19k codes and 109 localities.", b: "Drop a contract and the pipeline runs. Nobody re-keys rates." },
+    { t: "<b>AI_PARSE_DOCUMENT</b> reads every page in layout mode, so rate tables stay tables. <b>AI_COMPLETE</b> with a JSON schema extracts each term: method, rate, codes, setting, dates, plus a <b>verbatim quote, page and confidence</b>.", b: "AI reads the contract. It never invents the dollar amount." },
+    { t: "A <b>deterministic pricing engine</b> resolves precedence: amendments over base terms, specific codes over general rules, effective-date segments. It then prices each term: <b>% of Medicare × RVU × GPCI × CF</b>, fixed conversion factor, or flat fee. A <b>claim repricer</b> applies each contract's modifier rules: multiple-procedure ranking, bilateral, assistant and co-surgeon.", b: "One discrete allowed amount per contract × code × modifier × setting × date, and an expected payment per claim line." },
+    { t: "Every term is <b>auto-validated</b> against Medicare benchmarks, policy ranges and redline detection, and anything unusual goes to an <b>analyst review queue</b>. Extraction is measured against a <b>gold answer key</b>: 100% recall, 98% precision, zero wrong values, including a scanned fax and a two-column redline.", b: "Human-in-the-loop where it matters, with measured accuracy and lineage to the clause." },
+    { t: "A <b>semantic view</b> gives people and AI one definition of contract, rate, % of Medicare and underpayment. <b>Cortex Search</b> indexes the contract text for clause lookup with page citations.", b: "Structured rates and contract language, governed in one place." },
+    { t: "The <b>Cortex Agent</b> routes each question to the right tool. It answers with the number, the calculation, and the contract language behind it, and says when a rate is a lesser-of ceiling or still waiting for review.", b: "Grounded answers a contracting analyst can defend." },
+    { t: "Teams use it where they work. The <b>Streamlit workbench</b> covers lookup, payer comparison, review, the Medicare what-if and documents. The <b>underpayment finder</b> checks 835 remittances against contract rates. <b>CoWork</b> takes plain-English questions. Fee schedules export to claims and BI.", b: "Contracting, revenue cycle and finance work from one governed source." },
+    { t: "Altogether: <b>contract PDFs become a governed payer contract database</b>, with discrete allowed amounts that are validated, reviewed and traceable to the clause, all inside Snowflake.", b: "From PDF to priced and defensible, without contracts leaving the platform." }
+  ],
+
+  DETAIL: {
+    extract: {
+      title: "Cortex AI extraction", kicker: "AI_PARSE_DOCUMENT + AI_COMPLETE",
+      tagline: "Turns unstructured contract language into structured, citable rate terms.",
+      fit: "Handles the real formats payers use: percent of current Medicare, fixed conversion factors, flat fee tables, escalators, amendments and rate letters.",
+      kind: "points",
+      points: [
+        { h: "Layout-aware parsing", d: "Rate exhibits stay tables, with facility and non-facility columns kept apart." },
+        { h: "Schema-constrained output", d: "A JSON schema enforces method, rate, codes, setting and dates, with an unstructured fallback when a document breaks the schema." },
+        { h: "Evidence with every term", d: "Each term carries a verbatim quote, page number and model confidence." },
+        { h: "Versioned prompt", d: "The extraction prompt is a versioned table row, so changes are auditable and re-runnable." },
+        { h: "Runs inside the account", d: "Contract text is processed by Cortex in Snowflake and is not sent to an outside service." }
+      ]
+    },
+    engine: {
+      title: "Pricing engine", kicker: "Deterministic SQL", pill: "how it prices ›",
+      tagline: "AI extracts the terms. SQL computes the dollars.",
+      fit: "Every allowed amount is reproducible and shows its formula.",
+      kind: "points",
+      points: [
+        { h: "Precedence rules", d: "Amendment > base agreement, specific code list > general rule, latest effective start wins." },
+        { h: "Effective-date segments", d: "Mid-year amendments and escalators split rates into exact date ranges." },
+        { h: "Three pricing methods", d: "% of Medicare (RVU × GPCI × CMS CF), fixed conversion factor (RVU × GPCI × contract CF), flat fee." },
+        { h: "Honest about limits", d: "Percent-of-billed and state Medicaid terms are flagged as not priceable to a fixed $, never guessed." },
+        { h: "Claims-ready lookup", d: "GET_ALLOWABLE(contract, CPT, modifier, setting, DOS) returns published rates only." }
+      ]
+    },
+    queue: {
+      title: "Analyst review", kicker: "Human in the loop",
+      tagline: "Only validated or reviewed rates are published.",
+      fit: "Catches keying errors and unusual terms before they reach claims or finance.",
+      kind: "points",
+      points: [
+        { h: "Automated checks", d: "Flat fee vs Medicare benchmark, % of Medicare range, conversion-factor range, low confidence, unknown codes." },
+        { h: "Approve, correct or reject", d: "A correction overrides the extracted value, and allowables rebuild immediately." },
+        { h: "Full audit trail", d: "Reviewer, decision, notes and timestamp are stored per term." }
+      ]
+    },
+    agent: {
+      title: "Payer Contract Analyst", kicker: "Cortex Agent",
+      tagline: "One question gets the rate, the math and the clause.",
+      fit: "Contracting, revenue cycle and finance get the same governed answer.",
+      kind: "points",
+      points: [
+        { h: "Two tools, routed per question", d: "Cortex Analyst over the semantic view for rates; Cortex Search for contract language." },
+        { h: "Shows its work", d: "States the contract, code, setting, dates and the calculation behind the number." },
+        { h: "Knows the caveats", d: "Says when a rate is a lesser-of ceiling or still waiting for review." }
+      ]
+    },
+    reprice: {
+      title: "Claim repricer", kicker: "Modifier & multiple-procedure rules", pill: "how it reprices ›",
+      tagline: "Prices claim lines the way the contract says, not code by code.",
+      fit: "What a revenue-cycle expert asks first: does it handle multi-line surgical claims?",
+      kind: "points",
+      points: [
+        { h: "Contract policy first", d: "Percentages extracted from the contract (e.g. 100/50/25) override the Medicare defaults in REF.MODIFIER_RULE." },
+        { h: "CMS indicators decide eligibility", d: "Multiple-procedure, bilateral, assistant and co-surgeon indicators come straight from RVU26D." },
+        { h: "Ranking by value", d: "Eligible lines are ranked by allowed amount within a claim before reductions apply." },
+        { h: "Explained line by line", d: "Each line carries a note such as 'base $95.19 × multiple procedure #3 at 50%' and the clause to cite." }
+      ]
+    },
+    evalnode: {
+      title: "Accuracy evaluation", kicker: "Measured, not asserted",
+      tagline: "Extraction is scored against a hand-written gold answer key.",
+      fit: "110 rate facts across 7 documents, including a skewed scanned fax and a two-column redline.",
+      kind: "points",
+      points: [
+        { h: "Fact-level scoring", d: "Contract × method × code × modifier × setting × date, with its value." },
+        { h: "Result", d: "100% recall, 98.2% precision, 0 wrong values, 7/7 contract headers correct." },
+        { h: "Controls coverage", d: "Redline amounts are always routed to review, because strikethrough formatting is lost in parsing." }
+      ]
+    },
+    under: {
+      title: "Underpayment finder", kicker: "Revenue integrity",
+      tagline: "Compare what the payer paid with what the contract says.",
+      fit: "In the demo, Acmecare never loaded Amendment 1 and pays multiple procedures at 100/50/25 against a 100/50/50 contract, and Quillon pays bilateral lines at 100% instead of 150%. Zephyrine's real 25% tier is honored, with no false positives.",
+      kind: "points",
+      points: [
+        { h: "Lesser-of applied", d: "Expected payment is the lesser of billed charges and the contracted allowable." },
+        { h: "Root cause by document", d: "Variance grouped by the governing contract or amendment shows unloaded amendments right away." },
+        { h: "Appeal-ready", d: "Exports each line with the contract language to cite." }
+      ]
+    },
+    fut_tic: {
+      title: "Price transparency benchmarks",
+      tagline: "Negotiated in-network rates published under Transparency in Coverage.",
+      fit: "Shows where each contracted rate sits against the market.",
+      items: [
+        { name: "Payerset — 2024 Price Transparency", note: "Sample in-network rates for Aetna, UHC, Cigna and BCBS SC.", links: [{ label: "Listing", href: MP + "GZTSZUEI468" }] },
+        { name: "PayerPrice — Internal Medicine E&M rates (IN, IL, OH)", note: "Normalized negotiated rates for E&M CPTs.", links: [{ label: "Listing", href: MP + "GZTSZ7R2REIVF" }] }
+      ]
+    },
+    fut_cms: {
+      title: "Curated CMS data",
+      tagline: "Query-ready CMS public data with version history.",
+      fit: "Adds HCPCS code descriptions and Medicare utilization context to the contract database.",
+      items: [
+        { name: "Dataplex — CMS Data Feeds", note: "data.cms.gov feeds as analysis-ready views, updated daily.", links: [{ label: "Listing", href: MP + "GZT1Z125KDH" }] },
+        { name: "Element Data — HCPCS Level II", note: "HCPCS procedure and modifier code reference.", links: [{ label: "Listing", href: MP + "GZSTZJUPD23" }] }
+      ]
+    }
+  },
+
+  CLOUD: { logo: "AWS_wordmark.png" },
+
+  OPTS: { trunkMin: 6 }
+};
+</script>
+<script src="icons-1.js"></script>
+<script src="icons-2.js"></script>
+<script src="icons-3.js"></script>
+<script src="icons-4.js"></script>
+<script src="arch-engine.js"></script>
+<script src="discovery.js"></script>
+</body>
+</html>

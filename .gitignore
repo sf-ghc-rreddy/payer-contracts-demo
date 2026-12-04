@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# CMS download (re-fetched by scripts/deploy_all.sh; ~20 MB)
+data/rvu26d/
+data/*.zip
+data/scratch*
+
+# snow CLI build output
+streamlit/output/
