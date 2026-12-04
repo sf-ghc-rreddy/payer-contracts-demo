@@ -291,7 +291,7 @@ All five were found, about **$10.8K** in total. Zephyrine's legitimate 25% tier 
 ## Run it yourself
 
 ```bash
-git clone https://github.com/<your-org>/payer-contracts-demo.git
+git clone https://github.com/sf-ghc-rreddy/payer-contracts-demo.git
 cd payer-contracts-demo
 SNOW_CONN=<your-connection> bash scripts/deploy_all.sh
 ```
@@ -310,7 +310,7 @@ Snowflake turned out to be a good place to do all of it at once. The contracts n
 
 If you work in revenue integrity or managed care contracting, I'd love to know what your contract folder looks like. What's the ugliest rate exhibit you've had to work with? Let me know in the comments.
 
-**Code:** [GitHub repo here](https://github.com/<your-org>/payer-contracts-demo)
+**Code:** [GitHub repo here](https://github.com/sf-ghc-rreddy/payer-contracts-demo)
 
 ---
 

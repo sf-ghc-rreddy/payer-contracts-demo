@@ -4,7 +4,15 @@ Parse healthcare payer contracts with **Cortex AI**, turn them into a governed *
 
 > **All payers, providers, contracts, claims and payments in this repository are fictional.** See [Disclaimer](#disclaimer).
 
+## Architecture
+
 ![architecture](architecture/architecture-overview.png)
+
+## Workflow
+
+How a contract moves through the system: land → read with Cortex AI → price → trust → serve.
+
+![workflow](blog/images/02-workflow.png)
 
 > Interactive walkthrough: `cd architecture && python3 -m http.server 8791`, then open http://localhost:8791/architecture-flow.html (→ / Space to step through, click the "why it matters" pills). Landscape PDF: [architecture/payer-contract-architecture.pdf](architecture/payer-contract-architecture.pdf).
 
