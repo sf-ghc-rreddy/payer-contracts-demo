@@ -1,4 +1,4 @@
-# From PDF to Paid Correctly: Building a Healthcare Payer Contract Intelligence Engine on Snowflake Cortex AI
+# From Contract to Claim: Building a Healthcare Payer Contract Intelligence Engine on Snowflake Cortex AI
 
 ## How I turned health plan contracts, including a scanned fax and a redline, into discrete allowed amounts for every CPT code, a claim repricer for modifier rules, and an agent that cites the clause.
 
